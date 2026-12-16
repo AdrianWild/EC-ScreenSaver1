@@ -1,0 +1,83 @@
+# Builds the three screensavers on every push. Pushing a tag such as v1.0.1
+# also publishes them as a GitHub Release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal .saver
+        run: bash mac/build.sh
+      - name: Package
+        run: cd mac/build && ditto -c -k --norsrc --keepParent "Light Leak.saver" ../../LightLeak-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: LightLeak-macOS.zip
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - name: Build .scr
+        run: sh windows/build.sh && cp windows/build/LightLeak.scr LightLeak.scr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: LightLeak.scr
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install X11 and OpenGL development files
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libgl1-mesa-dev
+      - name: Build
+        run: make -C linux
+      - name: Package binary and source
+        run: |
+          mkdir light-leak-linux-x86_64
+          cp linux/light-leak linux/install.sh README.md LICENSE light-leak-linux-x86_64/
+          chmod +x light-leak-linux-x86_64/light-leak light-leak-linux-x86_64/install.sh
+          tar -czf light-leak-linux-x86_64.tar.gz light-leak-linux-x86_64
+          make -C linux clean
+          mkdir -p light-leak-linux-src/shaders
+          cp -R linux light-leak-linux-src/
+          cp shaders/shaders.h light-leak-linux-src/shaders/
+          cp LICENSE light-leak-linux-src/
+          tar -czf light-leak-linux-src.tar.gz light-leak-linux-src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            light-leak-linux-x86_64.tar.gz
+            light-leak-linux-src.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
