@@ -1,13 +1,13 @@
-# Eclectic Designs screensaver — Linux build
+# Light Leak screensaver — Linux build
 CC ?= gcc
 CFLAGS ?= -O2 -Wall
 LIBS = -lX11 -lGL -lm
 
-eclectic-designs: eclectic-designs.c ../shaders/shaders.h
-	$(CC) $(CFLAGS) -o $@ eclectic-designs.c $(LIBS)
+light-leak: light-leak.c ../shaders/shaders.h
+	$(CC) $(CFLAGS) -o $@ light-leak.c $(LIBS)
 
-install: eclectic-designs
-	install -Dm755 eclectic-designs $(DESTDIR)/usr/local/bin/eclectic-designs
+install: light-leak
+	install -Dm755 light-leak $(DESTDIR)/usr/local/bin/light-leak
 
 clean:
-	rm -f eclectic-designs
+	rm -f light-leak
